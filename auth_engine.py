@@ -1,102 +1,109 @@
-import face_recognition
-import cv2
-import pickle
+import re
 import os
+import pickle
 import numpy as np
+import face_recognition
 
-DB_PATH = "database/"
+DB_PATH       = "database/"
+LECTURER_PATH = "database/lecturers/"
+os.makedirs(DB_PATH, exist_ok=True)
+os.makedirs(LECTURER_PATH, exist_ok=True)
 
-# Ensure directory exists
-if not os.path.exists(DB_PATH):
-    os.makedirs(DB_PATH)
+_SAFE_NAME = re.compile(r'^[a-z0-9_]{1,64}$')
 
-def capture_face_ui(mode="Registration", stored_encoding=None):
-    video_capture = cv2.VideoCapture(0)
-    final_encoding = None
-    is_match = False
-    
-    progress = 0
-    REQUIRED_PROGRESS = 25 
 
-    while True:
-        ret, frame = video_capture.read()
-        if not ret: break
-        
-        height, width, _ = frame.shape
-        center_x, center_y = width // 2, height // 2
-        radius_x, radius_y = 120, 160
-        
-        rgb_frame = np.ascontiguousarray(frame[:, :, ::-1])
-        
-        # We detect faces first
-        face_locations = face_recognition.face_locations(rgb_frame)
-        
-        face_in_guide = False
-        overlay_color = (255, 255, 255)
-        status_text = "Align face in the guide"
+def _safe_path(base: str, username: str) -> str:
+    """Return an absolute path only if username is safe; raises ValueError otherwise."""
+    if not _SAFE_NAME.match(username):
+        raise ValueError(f"Unsafe username: {username!r}")
+    base_abs = os.path.realpath(base)
+    target   = os.path.realpath(os.path.join(base_abs, f"{username}.pkl"))
+    if not target.startswith(base_abs + os.sep):
+        raise ValueError("Path traversal detected")
+    return target
 
-        if face_locations:
-            # Fix for Python 3.14/dlib: call encodings WITHOUT passing locations 
-            # if the specific mapping is causing issues, OR ensure types are cast.
-            face_encodings = face_recognition.face_encodings(rgb_frame, face_locations)
-            
-            if face_encodings:
-                (top, right, bottom, left) = face_locations[0]
-                f_center_x, f_center_y = (left + right) // 2, (top + bottom) // 2
-                
-                if abs(f_center_x - center_x) < 70 and abs(f_center_y - center_y) < 70:
-                    face_in_guide = True
-                    
-                    if mode == "Login" and stored_encoding is not None:
-                        # Convert stored_encoding to numpy array just in case
-                        matches = face_recognition.compare_faces([np.array(stored_encoding)], face_encodings[0], tolerance=0.5)
-                        if matches[0]:
-                            is_match = True
-                            overlay_color = (0, 255, 0)
-                            status_text = "Verified! Hold still..."
-                            progress += 1
-                        else:
-                            overlay_color = (0, 0, 255)
-                            status_text = "User Mismatch"
-                            progress = 0
-                    else:
-                        overlay_color = (0, 255, 255)
-                        status_text = "Scanning... Hold still"
-                        progress += 1
-                else:
-                    progress = 0
-                    status_text = "Center your face"
 
-        # UI DRAWING
-        mask = np.zeros_like(frame)
-        cv2.ellipse(mask, (center_x, center_y), (radius_x, radius_y), 0, 0, 360, (255, 255, 255), -1)
-        frame = cv2.addWeighted(frame, 0.4, cv2.bitwise_and(frame, mask), 0.6, 0)
-        angle = int((progress / REQUIRED_PROGRESS) * 360)
-        cv2.ellipse(frame, (center_x, center_y), (radius_x + 10, radius_y + 10), 0, -90, -90 + angle, (255, 100, 0), 10)
-        cv2.ellipse(frame, (center_x, center_y), (radius_x, radius_y), 0, 0, 360, overlay_color, 2)
-        cv2.putText(frame, status_text, (center_x - 120, center_y + radius_y + 50), 2, 0.7, overlay_color, 2)
+def _load_encodings_from_dir(path):
+    names, encodings = [], []
+    base_abs = os.path.realpath(path)
+    for fname in os.listdir(path):
+        if not fname.endswith(".pkl"):
+            continue
+        full = os.path.realpath(os.path.join(path, fname))
+        if not full.startswith(base_abs + os.sep):
+            continue
+        with open(full, "rb") as fh:
+            encodings.append(np.array(pickle.load(fh)))
+        names.append(fname[:-4])
+    return names, encodings
 
-        cv2.imshow('Biometric Scanner', frame)
 
-        if progress >= REQUIRED_PROGRESS:
-            final_encoding = face_encodings[0]
-            break
+def get_encoding_from_frame(rgb_frame):
+    locations = face_recognition.face_locations(rgb_frame, model="hog")
+    if not locations:
+        return None, None
+    encodings = face_recognition.face_encodings(rgb_frame, locations, num_jitters=1)
+    if not encodings:
+        return None, None
+    return encodings[0], locations[0]
 
-        if cv2.waitKey(1) & 0xFF == ord('q'):
-            break
 
-    video_capture.release()
-    cv2.destroyAllWindows()
-    return final_encoding, is_match
+def identify_face(encoding, known_encodings, known_names, tolerance=0.5):
+    if not known_encodings:
+        return None
+    distances = face_recognition.face_distance(known_encodings, encoding)
+    best = int(np.argmin(distances))
+    return known_names[best] if distances[best] <= tolerance else None
 
-# MISSING FUNCTIONS ADDED BACK HERE:
-def save_user(username, encoding):
-    with open(os.path.join(DB_PATH, f"{username}.pkl"), "wb") as f:
+
+def load_all_encodings(usernames=None):
+    names, encodings = [], []
+    base_abs = os.path.realpath(DB_PATH)
+    for fname in os.listdir(DB_PATH):
+        if not fname.endswith(".pkl"):
+            continue
+        name = fname[:-4]
+        if usernames and name not in usernames:
+            continue
+        full = os.path.realpath(os.path.join(DB_PATH, fname))
+        if not full.startswith(base_abs + os.sep):
+            continue
+        with open(full, "rb") as fh:
+            encodings.append(np.array(pickle.load(fh)))
+        names.append(name)
+    return names, encodings
+
+
+def load_lecturer_encodings():
+    return _load_encodings_from_dir(LECTURER_PATH)
+
+
+def save_lecturer(username, encoding):
+    path = _safe_path(LECTURER_PATH, username)
+    with open(path, "wb") as f:
         pickle.dump(encoding, f)
 
+
+def save_user(username, encoding):
+    path = _safe_path(DB_PATH, username)
+    with open(path, "wb") as f:
+        pickle.dump(encoding, f)
+
+
 def load_user_encoding(username):
-    path = os.path.join(DB_PATH, f"{username}.pkl")
-    if os.path.exists(path):
-        with open(path, "rb") as f:
-            return pickle.load(f)
-    return None
+    try:
+        path = _safe_path(DB_PATH, username)
+    except ValueError:
+        return None
+    if not os.path.exists(path):
+        return None
+    with open(path, "rb") as f:
+        return pickle.load(f)
+
+
+def list_users():
+    return [f[:-4] for f in os.listdir(DB_PATH) if f.endswith(".pkl")]
+
+
+def list_lecturers():
+    return [f[:-4] for f in os.listdir(LECTURER_PATH) if f.endswith(".pkl")]

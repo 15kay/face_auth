@@ -1,0 +1,8 @@
+{
+  "classes": [
+    { "id": "CS101",   "name": "Introduction to Computing", "total_students": 30 },
+    { "id": "CS202",   "name": "Data Structures",           "total_students": 25 },
+    { "id": "CS303",   "name": "Software Engineering",      "total_students": 28 },
+    { "id": "MATH101", "name": "Mathematics I",             "total_students": 35 }
+  ]
+}

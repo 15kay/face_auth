@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Student Check-In</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --brand: #003087; --brand-light: #e8eef8;
+      --success: #00875a; --danger: #c0392b; --warn: #d97706;
+      --text: #1a1a2e; --muted: #6b7280;
+      --bg: #f5f7fa; --white: #ffffff; --radius: 20px;
+    }
+    html, body { height: 100%; font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+
+    .screen { display: none; flex-direction: column; align-items: center; justify-content: space-between; min-height: 100vh; padding: 0 0 40px; animation: fadeIn 0.3s ease; }
+    .screen.active { display: flex; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .topbar { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 0; }
+    .back-btn { width: 40px; height: 40px; border: none; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: background 0.2s; }
+    .back-btn:hover { background: #e5e7eb; }
+    .back-btn svg { width: 20px; height: 20px; stroke: var(--text); }
+    .logo { font-size: 1rem; font-weight: 600; color: var(--brand); letter-spacing: 0.04em; }
+    .spacer { width: 40px; }
+
+    .hero { text-align: center; padding: 0 32px; margin-top: 8px; }
+    .hero h2 { font-size: 1.5rem; font-weight: 600; line-height: 1.3; }
+    .hero p { margin-top: 8px; font-size: 0.9rem; color: var(--muted); line-height: 1.6; }
+
+    .bottom-sheet { width: 100%; max-width: 480px; background: var(--white); border-radius: var(--radius) var(--radius) 0 0; padding: 28px 24px 0; box-shadow: 0 -4px 30px rgba(0,0,0,0.07); }
+
+    .btn-primary { width: 100%; padding: 16px; background: var(--brand); color: var(--white); border: none; border-radius: 14px; font-size: 1rem; font-weight: 600; font-family: inherit; cursor: pointer; transition: background 0.2s, transform 0.1s; letter-spacing: 0.02em; }
+    .btn-primary:hover { background: #002070; }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-ghost { width: 100%; padding: 14px; background: none; color: var(--brand); border: 1.5px solid #d1d9f0; border-radius: 14px; font-size: 0.95rem; font-weight: 500; font-family: inherit; cursor: pointer; margin-top: 10px; transition: background 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-ghost:hover { background: var(--brand-light); }
+
+    .field-label { display: block; font-size: 0.75rem; font-weight: 500; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .field-input { width: 100%; padding: 14px 16px; border: 1.5px solid #e5e7eb; border-radius: 12px; font-size: 1rem; font-family: inherit; color: var(--text); background: #fafafa; outline: none; transition: border-color 0.2s; }
+    .field-input:focus { border-color: var(--brand); }
+
+    .class-list { width: 100%; display: flex; flex-direction: column; gap: 10px; padding: 0 24px; max-width: 480px; }
+    .class-item { background: var(--white); border: 1.5px solid #e5e7eb; border-radius: 14px; padding: 16px 20px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: border-color 0.2s, box-shadow 0.2s; }
+    .class-item:hover { border-color: var(--brand); box-shadow: 0 2px 12px rgba(0,48,135,0.08); }
+    .class-item .class-name { font-weight: 500; font-size: 0.95rem; }
+    .class-item .class-id { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; max-width: 480px; padding: 0 24px; }
+    .action-btn { padding: 28px 16px; border: none; border-radius: 18px; font-size: 1rem; font-weight: 600; font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 12px; transition: transform 0.15s, box-shadow 0.15s; }
+    .action-btn:active { transform: scale(0.97); }
+    .action-btn svg { width: 32px; height: 32px; }
+    .action-btn.checkin  { background: #e6f4ef; color: var(--success); }
+    .action-btn.checkin:hover  { box-shadow: 0 4px 20px rgba(0,135,90,0.18); }
+    .action-btn.checkout { background: #fdecea; color: var(--danger); }
+    .action-btn.checkout:hover { box-shadow: 0 4px 20px rgba(192,57,43,0.18); }
+    .action-btn:disabled { opacity: 0.3; cursor: not-allowed; pointer-events: none; }
+
+    .cam-container { position: relative; width: 280px; height: 340px; margin: 0 auto; }
+    .cam-video { width: 100%; height: 100%; object-fit: cover; border-radius: 50% / 45%; display: block; }
+    .cam-svg { position: absolute; inset: -18px; width: calc(100% + 36px); height: calc(100% + 36px); pointer-events: none; overflow: visible; }
+
+    @keyframes pulse-ring { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
+    .ring-idle { animation: pulse-ring 2s ease-in-out infinite; }
+
+    .status-badge { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 50px; font-size: 0.85rem; font-weight: 500; background: var(--white); box-shadow: 0 2px 12px rgba(0,0,0,0.08); transition: all 0.3s; min-width: 200px; justify-content: center; }
+    .status-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; transition: background 0.3s; }
+    .status-badge.scanning .dot { background: var(--brand); animation: pulse-ring 1s infinite; }
+    .status-badge.success  .dot { background: var(--success); }
+    .status-badge.error    .dot { background: var(--danger); }
+    .status-badge.scanning { color: var(--brand); }
+    .status-badge.success  { color: var(--success); }
+    .status-badge.error    { color: var(--danger); }
+
+    .flash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+    .flash.show { opacity: 1; pointer-events: all; }
+    .flash.success { background: rgba(0,135,90,0.92); }
+    .flash.error   { background: rgba(192,57,43,0.92); }
+    .flash.warn    { background: rgba(217,119,6,0.92); }
+    .flash svg { width: 64px; height: 64px; }
+    .flash .flash-name { font-size: 1.4rem; font-weight: 600; color: white; }
+    .flash .flash-sub  { font-size: 0.9rem; color: rgba(255,255,255,0.85); }
+
+    .info-chip { background: var(--brand-light); color: var(--brand); border-radius: 10px; padding: 10px 16px; font-size: 0.85rem; font-weight: 500; text-align: center; width: 100%; max-width: 480px; }
+    .info-chip.warn { background: #fef3c7; color: var(--warn); }
+  </style>
+</head>
+<body>
+
+<!-- SCREEN 0 — WELCOME / NAME ENTRY -->
+<div class="screen active" id="screen-welcome">
+  <div class="topbar">
+    <div class="spacer"></div>
+    <span class="logo">Attendance</span>
+    <div class="spacer"></div>
+  </div>
+
+  <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:0 32px; text-align:center;">
+    <div style="width:72px;height:72px;background:var(--brand-light);border-radius:50%;display:flex;align-items:center;justify-content:center;">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+      </svg>
+    </div>
+    <h2 style="font-size:1.6rem;font-weight:600;">Student Check-In</h2>
+    <p style="color:var(--muted);font-size:0.9rem;max-width:280px;line-height:1.7;">Enter your student ID or name to find your class and mark attendance.</p>
+  </div>
+
+  <div class="bottom-sheet">
+    <div style="margin-bottom:16px;">
+      <label class="field-label" for="student-name-input">Student Name / ID</label>
+      <input id="student-name-input" class="field-input" type="text" placeholder="e.g. john_doe"
+        onkeydown="if(event.key==='Enter') goToClasses()"/>
+    </div>
+    <button class="btn-primary" onclick="goToClasses()">Continue</button>
+    <button class="btn-ghost" onclick="show('screen-register')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+      Register New Student
+    </button>
+    <div style="height:24px;"></div>
+  </div>
+</div>
+
+
+<!-- SCREEN REG — STUDENT REGISTRATION -->
+<div class="screen" id="screen-register">
+  <div class="topbar">
+    <button class="back-btn" onclick="show('screen-welcome')">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+    </button>
+    <span class="logo">Attendance</span>
+    <div class="spacer"></div>
+  </div>
+
+  <div class="hero" style="margin-top:32px;">
+    <h2>Register Student</h2>
+    <p>Enter your ID then scan your face</p>
+  </div>
+
+  <div style="flex:1;"></div>
+
+  <div class="bottom-sheet">
+    <div style="margin-bottom:16px;">
+      <label class="field-label">Student Name / ID</label>
+      <input id="reg-student-name" class="field-input" type="text" placeholder="e.g. john_doe"
+        onkeydown="if(event.key==='Enter') registerStudent()"/>
+    </div>
+    <button class="btn-primary" onclick="registerStudent()">Scan &amp; Register</button>
+    <div id="reg-student-status" style="text-align:center;font-size:0.85rem;color:var(--muted);margin-top:12px;min-height:20px;"></div>
+    <div style="height:24px;"></div>
+  </div>
+</div>
+
+
+<!-- SCREEN REG SCAN — STUDENT REG SCAN -->
+<div class="screen" id="screen-reg-scan">
+  <div class="topbar">
+    <button class="back-btn" onclick="cancelRegScan()">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+    </button>
+    <span class="logo">Attendance</span>
+    <div class="spacer"></div>
+  </div>
+
+  <div class="hero">
+    <h2 id="reg-scan-name">Registering…</h2>
+    <p>Centre your face and hold still</p>
+  </div>
+
+  <div class="cam-container">
+    <img class="cam-video" id="reg-feed" src="" alt="Camera"/>
+    <svg class="cam-svg" viewBox="0 0 316 376" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <mask id="reg-outside-mask">
+          <rect width="316" height="376" fill="white"/>
+          <ellipse cx="158" cy="188" rx="140" ry="170" fill="black"/>
+        </mask>
+      </defs>
+      <rect width="316" height="376" fill="rgba(0,0,0,0.52)" mask="url(#reg-outside-mask)"/>
+      <ellipse class="ring-idle" cx="158" cy="188" rx="148" ry="178" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.5"/>
+      <ellipse id="reg-ring-progress" cx="158" cy="188" rx="148" ry="178"
+        fill="none" stroke="#003087" stroke-width="4" stroke-linecap="round"
+        stroke-dasharray="1027" stroke-dashoffset="1027"
+        transform="rotate(-90 158 188)" style="transition: stroke-dashoffset 0.12s linear;"/>
+    </svg>
+  </div>
+
+  <div class="status-badge" id="reg-status-badge">
+    <span class="dot"></span>
+    <span id="reg-status-text">Align your face…</span>
+  </div>
+
+  <div style="height:16px;"></div>
+</div>
+
+
+<!-- SCREEN 1 — CLASS SELECTION -->
+<div class="screen" id="screen-classes">
+  <div class="topbar">
+    <button class="back-btn" onclick="show('screen-welcome')">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+    </button>
+    <span class="logo">Attendance</span>
+    <div class="spacer"></div>
+  </div>
+
+  <div class="hero" style="margin-top:24px;">
+    <h2>Select Your Class</h2>
+    <p id="classes-subtitle">Choose the class you are attending</p>
+  </div>
+
+  <div style="flex:1; display:flex; align-items:center; width:100%; margin-top:16px;">
+    <div class="class-list" id="student-class-list">
+      <p style="color:var(--muted);text-align:center;font-size:0.9rem;">Loading classes...</p>
+    </div>
+  </div>
+
+  <div style="height:40px;"></div>
+</div>
+
+
+<!-- SCREEN 2 — ACTION (Check In / Check Out) -->
+<div class="screen" id="screen-action">
+  <div class="topbar">
+    <button class="back-btn" onclick="show('screen-classes')">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+    </button>
+    <span class="logo">Attendance</span>
+    <div class="spacer"></div>
+  </div>
+
+  <div class="hero" style="margin-top:8px;">
+    <h2 id="action-class-name">Class</h2>
+    <p id="action-student-name" style="color:var(--brand);font-weight:500;"></p>
+  </div>
+
+  <div id="action-info" class="info-chip" style="margin-top:12px;display:none;"></div>
+
+  <div style="flex:1; display:flex; align-items:center; justify-content:center; width:100%;">
+    <div class="action-grid">
+      <button class="action-btn checkin" id="btn-checkin" onclick="startScan('checkin')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+          <polyline points="10 17 15 12 10 7"/>
+          <line x1="15" y1="12" x2="3" y2="12"/>
+        </svg>
+        Check In
+      </button>
+      <button class="action-btn checkout" id="btn-checkout" onclick="startScan('checkout')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <polyline points="16 17 21 12 16 7"/>
+          <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        Check Out
+      </button>
+    </div>
+  </div>
+
+  <div style="height:40px;"></div>
+</div>
+
+
+<!-- SCREEN 3 — SCAN -->
+<div class="screen" id="screen-scan">
+  <div class="topbar">
+    <button class="back-btn" onclick="cancelScan()">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+    </button>
+    <span class="logo">Attendance</span>
+    <div class="spacer"></div>
+  </div>
+
+  <div class="hero">
+    <h2 id="scan-title">Check In</h2>
+    <p>Centre your face in the oval and hold still</p>
+
+  </div>
+
+  <div class="cam-container">
+    <img class="cam-video" id="feed" src="" alt="Camera"/>
+    <svg class="cam-svg" viewBox="0 0 316 376" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <mask id="outside-mask">
+          <rect width="316" height="376" fill="white"/>
+          <ellipse cx="158" cy="188" rx="140" ry="170" fill="black"/>
+        </mask>
+      </defs>
+      <rect width="316" height="376" fill="rgba(0,0,0,0.52)" mask="url(#outside-mask)"/>
+      <ellipse id="ring-idle" class="ring-idle" cx="158" cy="188" rx="148" ry="178" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.5"/>
+      <ellipse id="ring-progress" cx="158" cy="188" rx="148" ry="178"
+        fill="none" stroke="#003087" stroke-width="4" stroke-linecap="round"
+        stroke-dasharray="1027" stroke-dashoffset="1027"
+        transform="rotate(-90 158 188)" style="transition: stroke-dashoffset 0.12s linear;"/>
+    </svg>
+  </div>
+
+  <div class="status-badge" id="status-badge">
+    <span class="dot"></span>
+    <span id="status-text">Align your face...</span>
+  </div>
+
+  <div style="height:16px;"></div>
+</div>
+
+
+<!-- Flash overlay -->
+<div class="flash" id="flash">
+  <svg id="flash-icon" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></svg>
+  <div class="flash-name" id="flash-name"></div>
+  <div class="flash-sub"  id="flash-sub"></div>
+</div>
+
+
+<script>
+  const CIRCUMFERENCE = 1027;
+  const REQUIRED = 4;
+  let polling = null;
+  let currentAction = 'checkin';
+  let studentName = '';
+  let activeClassId = null;
+  let activeClassName = '';
+
+  // -- Screen 0: validate name and load classes --
+  async function goToClasses() {
+    const val = document.getElementById('student-name-input').value.trim().toLowerCase();
+    if (!val) {
+      document.getElementById('student-name-input').style.borderColor = 'var(--danger)';
+      return;
+    }
+    studentName = val;
+    document.getElementById('student-name-input').style.borderColor = '#e5e7eb';
+    document.getElementById('classes-subtitle').textContent = 'Hi ' + studentName + ', choose your class';
+    await loadClasses();
+    show('screen-classes');
+  }
+
+  async function loadClasses() {
+    const el = document.getElementById('student-class-list');
+    el.innerHTML = '<p style="color:var(--muted);text-align:center;font-size:0.9rem;">Loading...</p>';
+    const [classRes, sessionRes] = await Promise.all([fetch('/classes'), fetch('/active_session')]);
+    const list    = await classRes.json();
+    const session = await sessionRes.json();
+
+    // Only show the class that has an active session; fall back to all if none
+    const filtered = session.active ? list.filter(c => c.id === session.class_id) : list;
+
+    if (!filtered.length) {
+      el.innerHTML = '<p style="color:var(--muted);text-align:center;font-size:0.9rem;">No active class session right now.</p>';
+      return;
+    }
+    el.innerHTML = filtered.map(c => `
+      <div class="class-item" onclick="selectClass('${c.id}','${c.name.replace(/'/g,"\\'")}')">
+        <div>
+          <div class="class-name">${c.name}</div>
+          <div class="class-id">${c.id}</div>
+        </div>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </div>`).join('');
+  }
+
+  // -- Screen 1: select class --
+  async function selectClass(id, name) {
+    activeClassId   = id;
+    activeClassName = name;
+    document.getElementById('action-class-name').textContent  = name;
+    document.getElementById('action-student-name').textContent = studentName;
+
+    // check active session status
+    const res  = await fetch('/active_session');
+    const data = await res.json();
+    const info = document.getElementById('action-info');
+
+    if (data.active && data.class_id === id) {
+      info.textContent = 'Class is in session';
+      info.className   = 'info-chip';
+      info.style.display = 'block';
+      document.getElementById('btn-checkin').disabled  = false;
+      document.getElementById('btn-checkout').disabled = false;
+    } else if (!data.active) {
+      info.textContent = 'No active session — check-in may still be recorded';
+      info.className   = 'info-chip warn';
+      info.style.display = 'block';
+      document.getElementById('btn-checkin').disabled  = false;
+      document.getElementById('btn-checkout').disabled = false;
+    } else {
+      // active session is for a different class
+      info.textContent = 'This class has no active session right now';
+      info.className   = 'info-chip warn';
+      info.style.display = 'block';
+      document.getElementById('btn-checkin').disabled  = true;
+      document.getElementById('btn-checkout').disabled = true;
+    }
+    show('screen-action');
+  }
+
+  // -- Screen 2: start scan --
+  async function startScan(action) {
+    currentAction = action;
+    const res = await fetch('/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action })
+    });
+    if (!res.ok) {
+      const d = await res.json();
+      setStatus(d.error || 'Could not start scan. Is a class session active?', 'error');
+      return;
+    }
+    document.getElementById('scan-title').textContent =
+      action === 'checkin' ? 'Check In' :
+      action === 'late_checkin' ? 'Late Check In' : 'Check Out';
+    setStatus('Align your face...', '');
+    setProgress(0);
+    document.getElementById('feed').src = '/video_feed';
+    show('screen-scan');
+    startPolling();
+  }
+
+  // -- Polling --
+  function startPolling() {
+    clearInterval(polling);
+    polling = setInterval(async () => {
+      const data = await fetch('/status').then(r => r.json());
+      setProgress(data.progress);
+      if (data.mode === 'idle' && data.result && data.result.name) {
+        clearInterval(polling);
+        showFlash(data.result);
+        setTimeout(() => {
+          clearInterval(polling);
+          fetch('/cancel', { method: 'POST' });
+          document.getElementById('feed').src = '';
+          setProgress(0);
+          document.getElementById('student-name-input').value = '';
+          studentName = '';
+          show('screen-welcome');
+        }, 1400);
+      } else {
+        const s = data.status.toLowerCase();
+        const cls = (s.includes('no face') || s.includes('not rec') || s.includes('centre')) ? 'error' : 'scanning';
+        setStatus(data.status, cls);
+      }
+    }, 150);
+  }
+
+  function cancelScan() {
+    clearInterval(polling);
+    fetch('/cancel', { method: 'POST' });
+    document.getElementById('feed').src = '';
+    setProgress(0);
+    show('screen-action');
+  }
+
+  // -- Flash --
+  function showFlash(result) {
+    const flash = document.getElementById('flash');
+    const already = result.already;
+    flash.className = 'flash show ' + (already ? 'warn' : 'success');
+    document.getElementById('flash-icon').innerHTML = already
+      ? '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'
+      : '<path d="M20 6L9 17l-5-5"/>';
+    document.getElementById('flash-name').textContent = result.name;
+    document.getElementById('flash-sub').textContent = already
+      ? (result.action === 'checkout' ? 'Already checked out' : 'Already checked in')
+      : result.action === 'late_checkin' ? 'Late check-in recorded'
+      : result.action === 'checkin'      ? 'Checked in successfully'
+      :                                    'Checked out successfully';
+    setTimeout(() => { flash.className = 'flash'; }, 1400);
+  }
+
+  // -- Student registration --
+  let regPoll = null;
+
+  async function registerStudent() {
+    const name = document.getElementById('reg-student-name').value.trim().toLowerCase();
+    if (!name) { document.getElementById('reg-student-name').style.borderColor = 'var(--danger)'; return; }
+    document.getElementById('reg-student-name').style.borderColor = '#e5e7eb';
+    const res = await fetch('/register_student', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: name })
+    });
+    if (!res.ok) { const d = await res.json(); document.getElementById('reg-student-status').textContent = d.error; return; }
+    document.getElementById('reg-scan-name').textContent = name;
+    document.getElementById('reg-feed').src = '/video_feed';
+    setRegStatus('Align your face…', '');
+    setRegProgress(0);
+    show('screen-reg-scan');
+    regPoll = setInterval(async () => {
+      const d = await fetch('/status').then(r => r.json());
+      setRegProgress(d.progress);
+      if (d.mode === 'idle' && d.result && d.result.registered) {
+        clearInterval(regPoll);
+        document.getElementById('reg-feed').src = '';
+        document.getElementById('reg-student-name').value = '';
+        document.getElementById('reg-student-status').textContent = `✓ ${d.result.registered} registered successfully`;
+        document.getElementById('reg-student-status').style.color = 'var(--success)';
+        show('screen-register');
+      } else {
+        setRegStatus(d.status, 'scanning');
+      }
+    }, 150);
+  }
+
+  function cancelRegScan() {
+    clearInterval(regPoll);
+    fetch('/cancel', { method: 'POST' });
+    document.getElementById('reg-feed').src = '';
+    show('screen-register');
+  }
+
+  function setRegProgress(p) {
+    const offset = CIRCUMFERENCE - (Math.min(p, REQUIRED) / REQUIRED) * CIRCUMFERENCE;
+    document.getElementById('reg-ring-progress').style.strokeDashoffset = offset;
+  }
+
+  function setRegStatus(text, cls) {
+    const badge = document.getElementById('reg-status-badge');
+    badge.className = 'status-badge ' + (cls || '');
+    document.getElementById('reg-status-text').textContent = text;
+  }
+
+  // -- Helpers --
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function setProgress(p) {
+    const offset = CIRCUMFERENCE - (Math.min(p, REQUIRED) / REQUIRED) * CIRCUMFERENCE;
+    document.getElementById('ring-progress').style.strokeDashoffset = offset;
+    document.getElementById('ring-idle').style.display = p > 0 ? 'none' : '';
+  }
+
+  function setStatus(text, cls) {
+    const badge = document.getElementById('status-badge');
+    badge.className = 'status-badge ' + (cls || '');
+    document.getElementById('status-text').textContent = text;
+  }
+</script>
+</body>
+</html>
